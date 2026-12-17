@@ -185,17 +185,16 @@ export const getSessionLive = async (transactionId: number, signal?: AbortSignal
   return data;
 };
 
-/** One page of a station's sessions, newest first (the partner app's endpoint; admins may call it). */
-export const getStationSessions = async (
-  chargingPointId: number,
-  page: number,
-  pageSize: number,
+/**
+ * Admin-wide sessions in a period, every station at once. `from`/`to` are Jordan
+ * time and `to` is EXCLUSIVE (BE reply 2026-12-16); the response carries `totals`
+ * over everything matched. Returned raw — `parseAdminSessionsPage` normalizes it.
+ */
+export const getAdminSessions = async (
+  params: { from: string; to: string; chargingPointId?: number; page?: number; pageSize?: number },
   signal?: AbortSignal,
-): Promise<PagedResult<OcppStationSessionDto>> => {
-  const { data } = await server.get<PagedResult<OcppStationSessionDto>>(
-    `api/provider/charging-points/${chargingPointId}/sessions`,
-    { params: { page, pageSize }, signal },
-  );
+): Promise<unknown> => {
+  const { data } = await server.get<unknown>(`${BASE}/sessions`, { params, signal });
   return data;
 };
 

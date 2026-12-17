@@ -571,8 +571,6 @@
     "runningSoFar": "Running, so far",
     "loadError": "Couldn't load the sessions.",
     "stationsError": "Couldn't load the stations and chargers.",
-    "partial": "Couldn't load the sessions of: {{names}}. The figures leave them out.",
-    "capped": "The period is long for these stations, so only their latest 2,000 sessions are shown: {{names}}. The oldest sessions may be missing; pick a shorter period.",
     "noStations": "No stations with chargers yet",
     "empty": "No sessions in this period",
     "emptyHint": "Try a longer period or clear some filters.",

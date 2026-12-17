@@ -32,6 +32,11 @@ import AddIcon from "@mui/icons-material/Add";
 import KeyIcon from "@mui/icons-material/Key";
 import LockOpenIcon from "@mui/icons-material/LockOpen";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import EditIcon from "@mui/icons-material/Edit";
+import ScheduleIcon from "@mui/icons-material/Schedule";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { changeWorkerPhone } from "../services/attendance-service";
+import WorkerAttendanceSupportDialog from "./WorkerAttendanceSupportDialog";
 import { useSnackbarStore } from "../../../stores";
 import {
   useWorkers,
@@ -40,6 +45,7 @@ import {
   useDeleteWorker,
   useResetWorkerTempPassword,
   useUnlockWorker,
+  WORKER_QUERY_KEY,
 } from "../hooks/use-workers";
 import type { WorkerCredentials, WorkerDto, WorkerProviderType } from "../types/api";
 
@@ -150,6 +156,19 @@ export default function WorkerDialog({
       onError: (err) => openErrorSnackbar({ message: errorDetail(err) }),
     });
 
+  const queryClient = useQueryClient();
+  const [phoneEdit, setPhoneEdit] = useState<{ id: number; value: string } | null>(null);
+  const [supportOpen, setSupportOpen] = useState(false);
+  const phoneMutation = useMutation({
+    mutationFn: ({ id, phone }: { id: number; phone: string }) => changeWorkerPhone(id, phone),
+    onSuccess: () => {
+      openSuccessSnackbar({ message: t("workers@phoneChanged") });
+      setPhoneEdit(null);
+      void queryClient.invalidateQueries({ queryKey: WORKER_QUERY_KEY(providerType, providerId) });
+    },
+    onError: (err) => openErrorSnackbar({ message: errorDetail(err) }),
+  });
+
   const busy = createMutation.isPending || setActiveMutation.isPending || deleteMutation.isPending || resetMutation.isPending;
 
   return (
@@ -236,6 +255,7 @@ export default function WorkerDialog({
                   {w.loginStatus === "locked" && (
                     <Button size="small" startIcon={<LockOpenIcon />} onClick={() => handleUnlock(w)} disabled={unlockMutation.isPending}>{t("workers@unlock")}</Button>
                   )}
+                  <Button size="small" startIcon={<EditIcon />} onClick={() => setPhoneEdit({ id: w.providerManagerId, value: "" })}>{t("workers@changePhone")}</Button>
                   <Box sx={{ flex: 1 }} />
                   {confirmDelete === w.providerManagerId ? (
                     <>
@@ -249,6 +269,15 @@ export default function WorkerDialog({
                     <Button size="small" color="error" startIcon={<DeleteIcon />} onClick={() => setConfirmDelete(w.providerManagerId)}>{t("workers@delete")}</Button>
                   )}
                 </Stack>
+
+                {phoneEdit?.id === w.providerManagerId && (
+                  <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
+                    <TextField size="small" fullWidth autoFocus label={t("workers@newPhone")} helperText={t("workers@changePhoneHint")} value={phoneEdit.value}
+                      onChange={(e) => setPhoneEdit({ id: w.providerManagerId, value: e.target.value })} inputProps={{ dir: "ltr" }} />
+                    <Button variant="contained" disabled={!phoneEdit.value.trim() || phoneMutation.isPending} onClick={() => phoneMutation.mutate({ id: w.providerManagerId, phone: phoneEdit.value.trim() })}>{t("save")}</Button>
+                    <Button color="inherit" onClick={() => setPhoneEdit(null)}>{t("cancel")}</Button>
+                  </Stack>
+                )}
               </Paper>
             ))}
 
@@ -281,8 +310,11 @@ export default function WorkerDialog({
 
       <Divider />
       <DialogActions sx={{ px: 3, py: 2 }}>
+        <Button startIcon={<ScheduleIcon />} onClick={() => setSupportOpen(true)} sx={{ marginInlineEnd: "auto" }}>{t("workers@support.open")}</Button>
         <Button onClick={onClose} color="inherit" disabled={busy}>{t("close")}</Button>
       </DialogActions>
+
+      <WorkerAttendanceSupportDialog open={supportOpen} onClose={() => setSupportOpen(false)} providerType={providerType} providerId={providerId} />
     </Dialog>
   );
 }

@@ -63,7 +63,8 @@
     "Unique": "ولّد أكواد PRM- لمرة وحدة ووزّعها (تصدير CSV)."
   },
   "appliesTo": {
-    "PartnerScan": "مسح الشريك (كود PTR-)"
+    "PartnerScan": "مسح الشريك (كود PTR-)",
+    "OfferRedeem": "استبدال خدمة (صرف نقاط)"
   },
   "userStatus": {
     "Available": "متاح",
@@ -98,7 +99,10 @@
     "perUserRange": "من 1 لـ 100",
     "publicCodeFormat": "من 3 لـ 30 حرف أو رقم (المسافات والشرطات بتنشال)",
     "publicCodeReserved": "الأكواد اللي بتبلّش بـ PRM أو PTR أو GFT أو CBL محجوزة",
-    "budgetBelowSpent": "الميزانية ما بتنزل عن {{spent}} دينار دفعتهم كيبل"
+    "budgetBelowSpent": "الميزانية ما بتنزل عن {{spent}} دينار دفعتهم كيبل",
+    "pickAppliesTo": "اختر مكان واحد عالأقل ينطبق عليه",
+    "spendPercentOnly": "عرض استبدال الخدمة لازم يكون نسبة خصم من تكلفة النقاط",
+    "usesLimitMin": "واحد عالأقل"
   },
 
   "form": {
@@ -139,7 +143,10 @@
     "cities": "مدن الشريك",
     "citiesHint": "فاضي = كل المدن",
     "minAmountJod": "أقل مبلغ",
-    "appliesToHint": "النسخة الأولى: مسح الشريك بس.",
+    "appliesTo": "بينطبق على",
+    "appliesToScan": "كسب — مسح الشريك",
+    "appliesToSpend": "صرف — استبدال خدمة",
+    "appliesToHint": "وين بينفع تستخدمه. عرض الصرف نسبة خصم من تكلفة النقاط (100 = مجاني).",
     "limits": "الحدود والتواريخ",
     "startsAt": "البداية",
     "endsAt": "النهاية",
@@ -148,6 +155,8 @@
     "validDaysHint": "مثلاً 30 يوم من إضافته",
     "totalLimit": "السقف الكلي",
     "totalLimitHint": "إضافات بالكود · فاضي = بلا سقف",
+    "usesLimit": "سقف الاستخدام",
+    "usesLimitHint": "الاستخدامات الفعلية (مسح / استبدال) · فاضي = بلا سقف",
     "perUserLimit": "لكل مستخدم",
     "newUsersOnly": "للمستخدمين الجدد بس (حساب عمره أقل من 30 يوم)",
     "code": "الكود",

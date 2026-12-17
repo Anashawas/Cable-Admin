@@ -35,5 +35,36 @@
   "validUntil": "Valid until {{date}} — first sign-in only",
   "copy": "Copy",
   "copied": "Copied",
-  "copyMessage": "Copy the message"
+  "copyMessage": "Copy the message",
+  "changePhone": "Change number",
+  "newPhone": "New number",
+  "changePhoneHint": "The worker is signed out everywhere",
+  "phoneChanged": "Number changed",
+  "holidays": {
+    "title": "Public holidays",
+    "hint": "Not counted against leave. Saving replaces the whole year's list.",
+    "none": "No holidays for this year",
+    "date": "Date",
+    "nameAr": "Arabic name",
+    "nameEn": "English name",
+    "add": "Add holiday",
+    "save": "Save",
+    "saved": "Holidays saved"
+  },
+  "support": {
+    "open": "Attendance & leave",
+    "title": "Worker attendance and leave",
+    "attendance": "Attendance",
+    "leave": "Leave",
+    "from": "From",
+    "to": "To",
+    "date": "Date",
+    "worker": "Worker",
+    "status": "Status",
+    "in": "In",
+    "out": "Out",
+    "minutes": "Minutes",
+    "kind": "Type",
+    "days": "Days"
+  }
 }

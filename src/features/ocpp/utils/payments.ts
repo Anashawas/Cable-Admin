@@ -1,12 +1,12 @@
 import { addDays, endOfMonth, format, isValid, startOfMonth, subDays, subMonths } from "date-fns";
 import { parseApiDate } from "../../../utils/date-format";
-import type { OcppStationSessionDto, PagedResult } from "../types/api";
+import type { OcppStationSessionDto } from "../types/api";
 
 /**
  * Pure helpers behind the Charging revenue page (copied from the partner web's
  * payments.ts and adapted: no dayjs, sessions carry their station). Period ranges,
  * client-side filters, per day / per station / per charger totals, the CSV export
- * and the paged fetch that walks a station's sessions back to the period start.
+ * and the parser of the admin-wide sessions endpoint's response.
  *
  * Session times are Jordan local time without a zone; they are read as local
  * time, so a session falls on the day its start shows.
@@ -232,46 +232,49 @@ export const toCsv = (header: string[], rows: (string | number | null | undefine
   return "﻿" + [header, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
 };
 
-export interface SessionsSince<T> {
-  items: T[];
-  /** True when the page cap was hit before reaching the period start. */
-  capped: boolean;
-}
+// ============================================
+// Admin-wide sessions endpoint (GET api/admin/ocpp/sessions?from&to)
+// ============================================
 
 /**
- * Every session from `from` ("YYYY-MM-DD") onwards. The list is newest first with
- * no date filter, so pages are walked until one reaches back past the period start,
- * the list ends, or the cap is hit.
+ * The API's `to` is EXCLUSIVE and read in Jordan time, while our DayRange is
+ * inclusive Jordan days — so an inclusive "2026-10-29" becomes "2026-10-30".
  */
-export const fetchSessionsSince = async <T extends { startedAt: string }>(
-  fetchPage: (page: number, pageSize: number) => Promise<PagedResult<T>>,
-  from: string,
-  { pageSize = 100, maxPages = 20 }: { pageSize?: number; maxPages?: number } = {},
-): Promise<SessionsSince<T>> => {
-  const start = parseDay(from)?.getTime() ?? 0;
-  const items: T[] = [];
-  for (let page = 1; page <= maxPages; page++) {
-    const res = await fetchPage(page, pageSize);
-    const batch = res.items ?? [];
-    items.push(...batch);
-    const oldest = batch[batch.length - 1];
-    const reachedStart = oldest != null && ts(oldest.startedAt) < start;
-    const noMore = batch.length < pageSize || !res.hasNextPage || page * pageSize >= (res.totalCount ?? 0);
-    if (reachedStart || noMore) return { items, capped: false };
-  }
-  return { items, capped: true };
+export const toExclusiveDay = (day: string): string => {
+  const d = parseDay(day);
+  return d ? fmtDayKey(addDays(d, 1)) : day;
 };
 
-/** Runs `worker` over `items` with at most `limit` running at once; results keep the input order. */
-export const mapWithConcurrency = async <I, O>(items: I[], limit: number, worker: (item: I) => Promise<O>): Promise<O[]> => {
-  const out: O[] = new Array(items.length);
-  let next = 0;
-  const run = async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await worker(items[i]);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length) }, run));
-  return out;
+/** `totals` as the admin sessions endpoint reports them, over everything the range matched. */
+export interface AdminSessionsTotals {
+  sessions: number;
+  energyKwh: number;
+  costJod: number;
+}
+
+export interface AdminSessionsPage {
+  items: PaymentSession[];
+  totals: AdminSessionsTotals | null;
+  hasNextPage: boolean;
+}
+
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+/**
+ * One response of the admin-wide sessions endpoint → tagged sessions + totals.
+ * Tolerant on purpose: the rows may sit in `items` or `sessions` (or be the body
+ * itself), and each row's station may be `chargingPointId` or `stationId`.
+ */
+export const parseAdminSessionsPage = (data: unknown): AdminSessionsPage => {
+  const body = (data ?? {}) as Record<string, unknown>;
+  const raw = Array.isArray(data) ? data : Array.isArray(body.items) ? body.items : Array.isArray(body.sessions) ? body.sessions : [];
+  const items = (raw as (OcppStationSessionDto & { chargingPointId?: number; stationId?: number })[]).map((s) => ({
+    ...s,
+    stationId: s.chargingPointId ?? s.stationId ?? 0,
+  }));
+  const t = (body.totals ?? null) as Record<string, unknown> | null;
+  const totals: AdminSessionsTotals | null = t
+    ? { sessions: num(t.sessions) ?? 0, energyKwh: num(t.energyKwh) ?? 0, costJod: num(t.costJod) ?? 0 }
+    : null;
+  return { items, totals, hasNextPage: body.hasNextPage === true };
 };

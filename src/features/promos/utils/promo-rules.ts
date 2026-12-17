@@ -2,6 +2,7 @@ import type { PromoCodeMode, PromoEffectType, PromoTargetScope } from "../types/
 
 /** The form values the rules look at (numbers already parsed; null = empty). */
 export interface PromoRuleInput {
+  appliesTo: string[];
   effectType: PromoEffectType;
   effectValue: number | null;
   maxDiscountJod: number | null;
@@ -15,6 +16,7 @@ export interface PromoRuleInput {
   endsAt: string | null;
   validDaysAfterClaim: number | null;
   totalLimit: number | null;
+  usesLimit: number | null;
   perUserLimit: number | null;
   minAmountJod: number | null;
   codeMode: PromoCodeMode;
@@ -45,6 +47,13 @@ export function validatePromo(v: PromoRuleInput): Record<string, RuleError> {
   const e: Record<string, RuleError> = {};
   const value = v.effectValue;
 
+  const hasScan = v.appliesTo.includes("PartnerScan");
+  const hasSpend = v.appliesTo.includes("OfferRedeem");
+  if (v.appliesTo.length === 0) e.appliesTo = { key: "pickAppliesTo" };
+  // A spend (redemption) promo can only be a percent off the points cost.
+  if (hasSpend && v.effectType !== "DiscountPercent")
+    e.effectType = { key: "spendPercentOnly" };
+
   if (value == null) e.effectValue = { key: "required" };
   else {
     switch (v.effectType) {
@@ -71,7 +80,9 @@ export function validatePromo(v: PromoRuleInput): Record<string, RuleError> {
 
   if (isDiscount(v.effectType) && share != null && share > 0) {
     if (v.cableBudgetJod == null) e.cableBudgetJod = { key: "budgetRequired" };
-    if (v.effectType === "DiscountPercent" && v.maxDiscountJod == null) e.maxDiscountJod = { key: "capRequired" };
+    // The JOD per-use cap only matters for scan (cash) discounts, not spend.
+    if (hasScan && v.effectType === "DiscountPercent" && v.maxDiscountJod == null)
+      e.maxDiscountJod = { key: "capRequired" };
   }
 
   if (isDiscount(v.effectType) && share != null && share < 100) {
@@ -88,6 +99,7 @@ export function validatePromo(v: PromoRuleInput): Record<string, RuleError> {
   if (v.validDaysAfterClaim != null && (v.validDaysAfterClaim < 1 || v.validDaysAfterClaim > 365))
     e.validDaysAfterClaim = { key: "validDaysRange" };
   if (v.totalLimit != null && v.totalLimit < 1) e.totalLimit = { key: "totalLimitMin" };
+  if (v.usesLimit != null && v.usesLimit < 1) e.usesLimit = { key: "usesLimitMin" };
   if (v.perUserLimit != null && (v.perUserLimit < 1 || v.perUserLimit > 100)) e.perUserLimit = { key: "perUserRange" };
 
   if (v.codeMode === "Public") {

@@ -14,8 +14,9 @@ export const USER_PROMO_STATUSES: UserPromoStatus[] = ["Available", "Used", "Exp
 export type UserPromoSource = "Code" | "Assigned";
 export type PromoAssignTarget = "All" | "City" | "Users";
 
-/** Version 1 applies to partner scans (PTR- codes) only. */
-export const PROMO_APPLIES_TO = ["PartnerScan"] as const;
+/** PartnerScan = earn (PTR- codes); OfferRedeem = spend (service redemption). */
+export const PROMO_APPLIES_TO = ["PartnerScan", "OfferRedeem"] as const;
+export type PromoAppliesTo = (typeof PROMO_APPLIES_TO)[number];
 
 export interface PagedResult<T> {
   items: T[];
@@ -52,6 +53,8 @@ export interface AdminPromoCampaignDto {
   endsAt?: string | null;
   validDaysAfterClaim?: number | null;
   totalLimit?: number | null;
+  /** Cap on actual uses (scans / redemptions). Unused claims take no slot. */
+  usesLimit?: number | null;
   perUserLimit: number;
   newUsersOnly: boolean;
   codeMode: PromoCodeMode;
@@ -93,6 +96,7 @@ export interface PromoCampaignInput {
   endsAt?: string | null;
   validDaysAfterClaim?: number | null;
   totalLimit?: number | null;
+  usesLimit?: number | null;
   perUserLimit?: number | null;
   newUsersOnly: boolean;
   codeMode: PromoCodeMode;

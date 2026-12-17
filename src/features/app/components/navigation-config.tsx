@@ -102,6 +102,7 @@ export function getNavigationGroups(t: TFunction): NavigationGroup[] {
 			items: [
 				{ label: t("serviceCategories"), path: "/service-categories", icon: <CategoryIcon /> },
 				{ label: t("serviceProviders"), path: "/service-providers", icon: <StoreIcon /> },
+				{ label: t("publicHolidays"), path: "/public-holidays", icon: <EventRepeatIcon /> },
 				{ label: t("offersManagement"), path: "/offers", icon: <LocalOfferIcon /> },
 				{ label: t("offerTransactions"), path: "/transactions", icon: <ReceiptLongIcon /> },
 				{ label: t("settlements"), path: "/settlements", icon: <AccountBalanceIcon /> },

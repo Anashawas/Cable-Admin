@@ -14,7 +14,7 @@ import { useLanguageStore } from "../../../../stores";
 import { LANGUAGE } from "../../../../constants/language-constants";
 import { parseApiDate } from "../../../../utils/date-format";
 import { useOcppAllChargePoints } from "../../hooks/use-ocpp";
-import { useRefreshPayments, useStationSessionsInRange } from "../../hooks/use-connect-payments";
+import { useAdminSessionsInRange, useRefreshPayments } from "../../hooks/use-connect-payments";
 import type { OcppChargePointListItemDto } from "../../types/api";
 import {
   PERIOD_PRESETS, SOURCES, STATUSES,
@@ -54,9 +54,9 @@ const chargerLabel = (c: OcppChargePointListItemDto) => c.displayName?.trim() ||
 
 /**
  * Charging revenue across Cable Connect: the value of OCPP sessions priced by Cable's
- * time-of-use tariff, per station, per day and per session. There is no admin-wide
- * sessions endpoint, so each station's own list is paged back to the period start and
- * everything is filtered and summed here. No loyalty / QR data is used.
+ * time-of-use tariff, per station, per day and per session. One admin-wide call brings
+ * the whole period (api/admin/ocpp/sessions?from&to); station, charger, source and
+ * status narrowing stays client-side. No loyalty / QR data is used.
  */
 export default function ConnectPaymentsScreen() {
   const { t } = useTranslation();
@@ -91,9 +91,8 @@ export default function ConnectPaymentsScreen() {
     [chargersQuery.data],
   );
   const station = stations.find((s) => s.chargingPointId === stationId) ?? null;
-  const scopeIds = stationId != null ? [stationId] : stations.map((s) => s.chargingPointId);
 
-  const query = useStationSessionsInRange(scopeIds, range, rangeValid && !!chargersQuery.data);
+  const query = useAdminSessionsInRange(range, rangeValid);
   const refreshPayments = useRefreshPayments();
 
   const stationNames = useMemo(() => new Map(stations.map((s) => [s.chargingPointId, s.stationName])), [stations]);
@@ -116,11 +115,9 @@ export default function ConnectPaymentsScreen() {
   const chartDays = rangeValid ? daysIn({ from: range.from, to: range.to > today ? today : range.to }) : [];
   const singleDay = range.from === range.to;
 
-  const loading = chargersQuery.isLoading || (rangeValid && scopeIds.length > 0 && query.isLoading);
+  const loading = chargersQuery.isLoading || (rangeValid && query.isLoading);
   const perSession = avgPerSession(totals);
   const perKwh = avgPerKwh(totals);
-  const capped = (query.data?.cappedStationIds ?? []).filter((id) => scopeIds.includes(id));
-  const failed = (query.data?.failedStationIds ?? []).filter((id) => scopeIds.includes(id));
 
   const refresh = () => { chargersQuery.refetch(); refreshPayments(); };
 
@@ -333,17 +330,6 @@ export default function ConnectPaymentsScreen() {
               {t("ocpp@payments.loadError")}
             </Alert>
           )}
-          {failed.length > 0 && (
-            <Alert severity="warning">
-              <bdi>{t("ocpp@payments.partial", { names: failed.map((id) => stationNames.get(id) ?? `#${id}`).join(ar ? "، " : ", ") })}</bdi>
-            </Alert>
-          )}
-          {capped.length > 0 && (
-            <Alert severity="warning">
-              <bdi>{t("ocpp@payments.capped", { names: capped.map((id) => stationNames.get(id) ?? `#${id}`).join(ar ? "، " : ", ") })}</bdi>
-            </Alert>
-          )}
-
           {!chargersQuery.isLoading && chargersQuery.data && stations.length === 0 ? (
             <Paper variant="outlined" sx={{ ...panelSx, textAlign: "center", py: 5 }}>
               <Typography fontWeight={700}>{t("ocpp@payments.noStations")}</Typography>

@@ -37,6 +37,7 @@ const LiveChargingSettingsScreen = lazyRoute(() => import("../features/ocpp/comp
 const PriceAlertsScreen = lazyRoute(() => import("../features/pricing/components/PriceAlertsScreen"));
 const ComplaintsScreen = lazyRoute(() => import("../features/complaints/components/ComplaintsScreen"));
 const BannersScreen = lazyRoute(() => import("../features/system/components/BannersScreen"));
+const PublicHolidaysScreen = lazyRoute(() => import("../features/workers/components/PublicHolidaysScreen"));
 const WelcomeMessagesScreen = lazyRoute(() => import("../features/announcements/components/WelcomeMessagesScreen"));
 const ViewImageReviewScreen = lazyRoute(() => import("../features/charge-management/components/ViewImageReviewScreen"));
 const NearestPreviewScreen = lazyRoute(() => import("../features/charge-management/components/NearestPreviewScreen"));
@@ -358,6 +359,16 @@ function AppContainer() {
               <ProtectedRoute isAllowed={!!user}>
                 <AppLayout>
                   <BannersScreen />
+                </AppLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/public-holidays"
+            element={
+              <ProtectedRoute isAllowed={!!user}>
+                <AppLayout>
+                  <PublicHolidaysScreen />
                 </AppLayout>
               </ProtectedRoute>
             }

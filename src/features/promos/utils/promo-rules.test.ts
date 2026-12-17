@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { budgetUsedPercent, normalizePublicCode, validatePromo, type PromoRuleInput } from "./promo-rules";
 
 const base = (over: Partial<PromoRuleInput> = {}): PromoRuleInput => ({
+  appliesTo: ["PartnerScan"],
   effectType: "DiscountPercent",
   effectValue: 100,
   maxDiscountJod: 5,
@@ -15,6 +16,7 @@ const base = (over: Partial<PromoRuleInput> = {}): PromoRuleInput => ({
   endsAt: "2026-12-31T23:59",
   validDaysAfterClaim: 30,
   totalLimit: 1000,
+  usesLimit: null,
   perUserLimit: 1,
   minAmountJod: null,
   codeMode: "Public",
@@ -75,6 +77,24 @@ describe("validatePromo", () => {
     expect(validatePromo(base({ endsAt: "2026-10-01T00:00" })).endsAt?.key).toBe("endsBeforeStart");
     expect(validatePromo(base({ validDaysAfterClaim: 400 })).validDaysAfterClaim?.key).toBe("validDaysRange");
     expect(validatePromo(base({ perUserLimit: 0 })).perUserLimit?.key).toBe("perUserRange");
+    expect(validatePromo(base({ usesLimit: 0 })).usesLimit?.key).toBe("usesLimitMin");
+  });
+
+  it("needs at least one applies-to kind", () => {
+    expect(validatePromo(base({ appliesTo: [] })).appliesTo?.key).toBe("pickAppliesTo");
+  });
+
+  it("a spend promo must be a percent off the points cost", () => {
+    const e = validatePromo(base({ appliesTo: ["OfferRedeem"], effectType: "DiscountFixed", effectValue: 2 }));
+    expect(e.effectType?.key).toBe("spendPercentOnly");
+  });
+
+  it("a spend-only percent promo needs no JOD cap", () => {
+    // Station-funded 20 free washes: share 0, no cap, no budget.
+    const e = validatePromo(
+      base({ appliesTo: ["OfferRedeem"], cableSharePercent: 0, maxDiscountJod: null, cableBudgetJod: null, usesLimit: 20 })
+    );
+    expect(e).toEqual({});
   });
 });
 

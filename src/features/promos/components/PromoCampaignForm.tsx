@@ -30,7 +30,6 @@ import { apiErrorMessage, apiFieldErrors, fmtJod, fromDateTimeInput, toDateTimeI
 import { useServiceCategories } from "../../service-providers/hooks/use-service-categories";
 import { useSavePromoCampaign } from "../hooks/use-promos";
 import {
-  PROMO_APPLIES_TO,
   PROMO_EFFECT_TYPES,
   PROMO_TARGET_SCOPES,
   type AdminPromoCampaignDto,
@@ -55,6 +54,7 @@ interface FormState {
   stationIds: number[];
   serviceProvidersScope: PromoTargetScope;
   serviceProviderIds: number[];
+  appliesTo: string[];
   effectType: PromoEffectType;
   effectValue: number | null;
   maxDiscountJod: number | null;
@@ -65,6 +65,7 @@ interface FormState {
   endsAt: string;
   validDaysAfterClaim: string;
   totalLimit: string;
+  usesLimit: string;
   perUserLimit: string;
   newUsersOnly: boolean;
   codeMode: PromoCodeMode;
@@ -85,6 +86,7 @@ const emptyForm = (): FormState => ({
   stationIds: [],
   serviceProvidersScope: "Selected",
   serviceProviderIds: [],
+  appliesTo: ["PartnerScan"],
   effectType: "DiscountPercent",
   effectValue: null,
   maxDiscountJod: null,
@@ -95,6 +97,7 @@ const emptyForm = (): FormState => ({
   endsAt: "",
   validDaysAfterClaim: "30",
   totalLimit: "",
+  usesLimit: "",
   perUserLimit: "1",
   newUsersOnly: false,
   codeMode: "Public",
@@ -115,6 +118,7 @@ const fromCampaign = (c: AdminPromoCampaignDto): FormState => ({
   stationIds: c.stationIds ?? [],
   serviceProvidersScope: c.serviceProvidersScope,
   serviceProviderIds: c.serviceProviderIds ?? [],
+  appliesTo: c.appliesTo?.length ? c.appliesTo : ["PartnerScan"],
   effectType: c.effectType,
   effectValue: c.effectValue,
   maxDiscountJod: c.maxDiscountJod ?? null,
@@ -125,6 +129,7 @@ const fromCampaign = (c: AdminPromoCampaignDto): FormState => ({
   endsAt: toDateTimeInput(c.endsAt),
   validDaysAfterClaim: c.validDaysAfterClaim == null ? "" : String(c.validDaysAfterClaim),
   totalLimit: c.totalLimit == null ? "" : String(c.totalLimit),
+  usesLimit: c.usesLimit == null ? "" : String(c.usesLimit),
   perUserLimit: String(c.perUserLimit ?? 1),
   newUsersOnly: c.newUsersOnly,
   codeMode: c.codeMode,
@@ -185,8 +190,34 @@ export default function PromoCampaignForm({ campaign, onSaved }: PromoCampaignFo
   const partnerPays = discount && form.cableSharePercent != null && form.cableSharePercent < 100;
   const cablePays = discount && form.cableSharePercent != null && form.cableSharePercent > 0;
 
+  const hasScan = form.appliesTo.includes("PartnerScan");
+  const hasSpend = form.appliesTo.includes("OfferRedeem");
+  // A spend promo can only be a percent off the points cost.
+  const effectTypes: PromoEffectType[] = hasSpend ? ["DiscountPercent"] : [...PROMO_EFFECT_TYPES];
+
+  // Toggle an "applies to" kind; keep at least one, and force percent for spend.
+  const toggleAppliesTo = (kind: string) => {
+    setForm((f) => {
+      const set = new Set(f.appliesTo);
+      if (set.has(kind)) {
+        if (set.size === 1) return f; // keep at least one
+        set.delete(kind);
+      } else {
+        set.add(kind);
+      }
+      const next = [...set];
+      const spend = next.includes("OfferRedeem");
+      return {
+        ...f,
+        appliesTo: next,
+        effectType: spend && f.effectType !== "DiscountPercent" ? "DiscountPercent" : f.effectType,
+      };
+    });
+  };
+
   const ruleErrors = useMemo(() => {
     const e = validatePromo({
+      appliesTo: form.appliesTo,
       effectType: form.effectType,
       effectValue: form.effectValue,
       maxDiscountJod: form.maxDiscountJod,
@@ -200,6 +231,7 @@ export default function PromoCampaignForm({ campaign, onSaved }: PromoCampaignFo
       endsAt: form.endsAt || null,
       validDaysAfterClaim: intOrNull(form.validDaysAfterClaim),
       totalLimit: intOrNull(form.totalLimit),
+      usesLimit: intOrNull(form.usesLimit),
       perUserLimit: intOrNull(form.perUserLimit),
       minAmountJod: form.minAmountJod,
       codeMode: form.codeMode,
@@ -243,8 +275,8 @@ export default function PromoCampaignForm({ campaign, onSaved }: PromoCampaignFo
       serviceProviderIds: form.serviceProvidersScope === "Selected" ? form.serviceProviderIds : [],
       effectType: form.effectType,
       effectValue: form.effectValue ?? 0,
-      maxDiscountJod: discount ? form.maxDiscountJod : null,
-      appliesTo: [...PROMO_APPLIES_TO],
+      maxDiscountJod: discount && hasScan ? form.maxDiscountJod : null,
+      appliesTo: form.appliesTo,
       serviceCategoryIds: form.serviceCategoryIds,
       cities: form.cities,
       minAmountJod: form.minAmountJod,
@@ -252,6 +284,7 @@ export default function PromoCampaignForm({ campaign, onSaved }: PromoCampaignFo
       endsAt: fromDateTimeInput(form.endsAt),
       validDaysAfterClaim: intOrNull(form.validDaysAfterClaim),
       totalLimit: intOrNull(form.totalLimit),
+      usesLimit: intOrNull(form.usesLimit),
       perUserLimit: intOrNull(form.perUserLimit),
       newUsersOnly: form.newUsersOnly,
       codeMode: form.codeMode,
@@ -338,9 +371,11 @@ export default function PromoCampaignForm({ campaign, onSaved }: PromoCampaignFo
         )}
         <Grid container spacing={2}>
           <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-            <TextField select fullWidth size="small" label={t("promos@form.effectType")} value={form.effectType} disabled={effectLocked}
+            <TextField select fullWidth size="small" label={t("promos@form.effectType")} value={form.effectType}
+              disabled={effectLocked || hasSpend}
+              helperText={hasSpend ? t("promos@form.appliesToHint") : undefined}
               onChange={(e) => set("effectType", e.target.value as PromoEffectType)}>
-              {PROMO_EFFECT_TYPES.map((type) => (
+              {effectTypes.map((type) => (
                 <MenuItem key={type} value={type}>{t(`promos@effect.${type}`)}</MenuItem>
               ))}
             </TextField>
@@ -357,7 +392,7 @@ export default function PromoCampaignForm({ campaign, onSaved }: PromoCampaignFo
                 ),
               }} />
           </Grid>
-          {discount && (
+          {discount && hasScan && (
             <Grid size={{ xs: 12, sm: 6, md: 4 }}>
               <DecimalField fullWidth size="small" label={t("promos@form.maxDiscountJod")} value={form.maxDiscountJod}
                 onValueChange={(n) => set("maxDiscountJod", n)} disabled={effectLocked}
@@ -463,8 +498,17 @@ export default function PromoCampaignForm({ campaign, onSaved }: PromoCampaignFo
               onValueChange={(n) => set("minAmountJod", n)} error={!!err("minAmountJod")} helperText={err("minAmountJod")}
               InputProps={{ endAdornment: <InputAdornment position="end">JOD</InputAdornment> }} />
           </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 2 }}>
-            <FormControlLabel control={<Checkbox checked disabled />} label={t("promos@appliesTo.PartnerScan")} />
+          <Grid size={{ xs: 12, md: 4 }}>
+            <Typography variant="body2" fontWeight={700}>{t("promos@form.appliesTo")}</Typography>
+            <Stack direction="row" flexWrap="wrap">
+              <FormControlLabel
+                control={<Checkbox size="small" checked={hasScan} onChange={() => toggleAppliesTo("PartnerScan")} />}
+                label={t("promos@form.appliesToScan")} />
+              <FormControlLabel
+                control={<Checkbox size="small" checked={hasSpend} onChange={() => toggleAppliesTo("OfferRedeem")} />}
+                label={t("promos@form.appliesToSpend")} />
+            </Stack>
+            {err("appliesTo") && <Typography variant="caption" color="error" display="block">{err("appliesTo")}</Typography>}
             <Typography variant="caption" color="text.secondary" display="block">{t("promos@form.appliesToHint")}</Typography>
           </Grid>
         </Grid>
@@ -490,6 +534,11 @@ export default function PromoCampaignForm({ campaign, onSaved }: PromoCampaignFo
             <TextField fullWidth size="small" type="number" label={t("promos@form.totalLimit")} value={form.totalLimit}
               onChange={(e) => set("totalLimit", e.target.value)} error={!!err("totalLimit")}
               helperText={err("totalLimit") ?? t("promos@form.totalLimitHint")} inputProps={{ min: 1 }} />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 2 }}>
+            <TextField fullWidth size="small" type="number" label={t("promos@form.usesLimit")} value={form.usesLimit}
+              onChange={(e) => set("usesLimit", e.target.value)} error={!!err("usesLimit")}
+              helperText={err("usesLimit") ?? t("promos@form.usesLimitHint")} inputProps={{ min: 1 }} />
           </Grid>
           <Grid size={{ xs: 12, sm: 6, md: 2 }}>
             <TextField fullWidth size="small" type="number" label={t("promos@form.perUserLimit")} value={form.perUserLimit}

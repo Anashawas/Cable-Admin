@@ -63,7 +63,8 @@
     "Unique": "Generate one-time PRM- codes and hand them out (export CSV)."
   },
   "appliesTo": {
-    "PartnerScan": "Partner scan (PTR- code)"
+    "PartnerScan": "Partner scan (PTR- code)",
+    "OfferRedeem": "Service redemption (spend points)"
   },
   "userStatus": {
     "Available": "Available",
@@ -98,7 +99,10 @@
     "perUserRange": "1–100",
     "publicCodeFormat": "3–30 letters or digits (spaces and dashes are ignored)",
     "publicCodeReserved": "Codes starting with PRM, PTR, GFT or CBL are reserved",
-    "budgetBelowSpent": "The budget can't be below the {{spent}} JOD Cable already paid"
+    "budgetBelowSpent": "The budget can't be below the {{spent}} JOD Cable already paid",
+    "pickAppliesTo": "Pick at least one place the promo applies",
+    "spendPercentOnly": "A service-redemption promo must be a percent off the points cost",
+    "usesLimitMin": "At least 1"
   },
 
   "form": {
@@ -139,7 +143,10 @@
     "cities": "Partner cities",
     "citiesHint": "Empty = every city",
     "minAmountJod": "Minimum amount",
-    "appliesToHint": "Version 1 supports partner scans only.",
+    "appliesTo": "Applies to",
+    "appliesToScan": "Earn — partner scan",
+    "appliesToSpend": "Spend — service redemption",
+    "appliesToHint": "Where the promo can be used. A spend promo is a percent off the points cost (100 = free).",
     "limits": "Limits & dates",
     "startsAt": "Starts",
     "endsAt": "Ends",
@@ -148,6 +155,8 @@
     "validDaysHint": "e.g. 30 days from adding",
     "totalLimit": "Total limit",
     "totalLimitHint": "Claims by code · empty = no limit",
+    "usesLimit": "Uses limit",
+    "usesLimitHint": "Actual uses (scans / redemptions) · empty = no limit",
     "perUserLimit": "Per user",
     "newUsersOnly": "New users only (account under 30 days)",
     "code": "Code",

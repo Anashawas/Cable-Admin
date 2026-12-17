@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { PagedResult } from "../types/api";
 import {
   aggregateByCharger,
   aggregateByStation,
@@ -8,12 +7,12 @@ import {
   avgPerSession,
   bySource,
   daysIn,
-  fetchSessionsSince,
   filterSessions,
   isValidRange,
-  mapWithConcurrency,
+  parseAdminSessionsPage,
   presetRange,
   toCsv,
+  toExclusiveDay,
   totalsOf,
   type PaymentSession,
   type SessionFilters,
@@ -149,50 +148,50 @@ describe("toCsv", () => {
   });
 });
 
-describe("fetchSessionsSince", () => {
-  const page = (items: { startedAt: string }[], hasNextPage: boolean, totalCount = 1000): PagedResult<{ startedAt: string }> => ({
-    items, totalCount, page: 1, pageSize: items.length, totalPages: 10, hasNextPage, hasPreviousPage: false,
+describe("toExclusiveDay", () => {
+  it("turns the inclusive range end into the API's exclusive `to`", () => {
+    expect(toExclusiveDay("2026-10-29")).toBe("2026-10-30");
+    expect(toExclusiveDay("2026-10-31")).toBe("2026-11-01");
+    expect(toExclusiveDay("2026-12-31")).toBe("2027-01-01");
   });
 
-  it("stops at the first page that reaches back past the period start", async () => {
-    const calls: number[] = [];
-    const res = await fetchSessionsSince(async (p) => {
-      calls.push(p);
-      return p === 1
-        ? page([{ startedAt: "2026-10-25T10:00:00" }, { startedAt: "2026-10-25T01:00:00" }], true)
-        : page([{ startedAt: "2026-10-25T00:30:00" }, { startedAt: "2026-10-24T22:00:00" }], true);
-    }, "2026-10-25", { pageSize: 2 });
-    expect(calls).toEqual([1, 2]);
-    expect(res.items).toHaveLength(4);
-    expect(res.capped).toBe(false);
-  });
-
-  it("stops when the list ends, and flags the cap", async () => {
-    const short = await fetchSessionsSince(async () => page([{ startedAt: "2026-10-25T10:00:00" }], false, 1), "2026-10-01", { pageSize: 2 });
-    expect(short.capped).toBe(false);
-    const capped = await fetchSessionsSince(
-      async () => page([{ startedAt: "2026-10-25T10:00:00" }, { startedAt: "2026-10-25T09:00:00" }], true),
-      "2026-10-01",
-      { pageSize: 2, maxPages: 3 },
-    );
-    expect(capped.items).toHaveLength(6);
-    expect(capped.capped).toBe(true);
+  it("passes an unreadable value through unchanged", () => {
+    expect(toExclusiveDay("nonsense")).toBe("nonsense");
   });
 });
 
-describe("mapWithConcurrency", () => {
-  it("never runs more than the limit at once and keeps the order", async () => {
-    let running = 0;
-    let peak = 0;
-    const out = await mapWithConcurrency([1, 2, 3, 4, 5, 6, 7], 3, async (n) => {
-      running++;
-      peak = Math.max(peak, running);
-      await new Promise((r) => setTimeout(r, 5 * (8 - n)));
-      running--;
-      return n * 10;
+describe("parseAdminSessionsPage", () => {
+  const row = { id: 1, ocppChargePointId: 10, connectorId: 1, idTag: "X", startedAt: "2026-10-12T10:00:00", isOpen: false };
+
+  it("reads items + totals and tags each session with its station", () => {
+    const res = parseAdminSessionsPage({
+      items: [{ ...row, chargingPointId: 37 }, { ...row, id: 2, stationId: 40 }],
+      totals: { sessions: 2, energyKwh: 30.5, costJod: 4.5 },
+      hasNextPage: true,
     });
-    expect(out).toEqual([10, 20, 30, 40, 50, 60, 70]);
-    expect(peak).toBe(3);
+    expect(res.items.map((i) => i.stationId)).toEqual([37, 40]);
+    expect(res.totals).toEqual({ sessions: 2, energyKwh: 30.5, costJod: 4.5 });
+    expect(res.hasNextPage).toBe(true);
+  });
+
+  it("accepts a bare array and a `sessions` wrapper", () => {
+    expect(parseAdminSessionsPage([{ ...row, chargingPointId: 37 }]).items).toHaveLength(1);
+    const wrapped = parseAdminSessionsPage({ sessions: [{ ...row, chargingPointId: 37 }] });
+    expect(wrapped.items).toHaveLength(1);
+    expect(wrapped.hasNextPage).toBe(false);
+  });
+
+  it("survives missing totals, missing station ids and junk", () => {
+    const res = parseAdminSessionsPage({ items: [row] });
+    expect(res.items[0].stationId).toBe(0);
+    expect(res.totals).toBeNull();
+    expect(parseAdminSessionsPage(null)).toEqual({ items: [], totals: null, hasNextPage: false });
+    expect(parseAdminSessionsPage("nope")).toEqual({ items: [], totals: null, hasNextPage: false });
+  });
+
+  it("zero-fills totals fields that are not finite numbers", () => {
+    const res = parseAdminSessionsPage({ items: [], totals: { sessions: "3", energyKwh: null, costJod: 1.25 } });
+    expect(res.totals).toEqual({ sessions: 0, energyKwh: 0, costJod: 1.25 });
   });
 });
 
